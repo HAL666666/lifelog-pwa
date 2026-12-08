@@ -151,7 +151,7 @@
 
     <!-- Gantt View -->
     <section id="view-gantt" class="view">
-      <div class="gt-tabs" id="gt-tabs" role="group"><button type="button" data-t="big">大事</button><button type="button" data-t="small">小さな用事</button><button type="button" data-t="all">全部</button><button type="button" data-t="habit">習慣</button></div>
+      <div class="gt-tabs" id="gt-tabs" role="group"><button type="button" data-t="big">大事</button><button type="button" data-t="small">小さな用事</button><button type="button" data-t="all">全部</button><button type="button" data-t="habit">習慣</button><button type="button" data-t="month">🗓 月間</button></div>
       <div class="gt-nav">
         <button type="button" class="icon-btn" id="gt-prev" aria-label="前へ">‹</button>
         <span id="gt-label"></span>
@@ -159,6 +159,15 @@
         <div class="gt-ranges" id="gt-ranges"><button type="button" data-r="1">1か月</button><button type="button" data-r="3">3か月</button><button type="button" data-r="6">6か月</button></div>
       </div>
       <div class="gt-chart" id="gt-chart"></div>
+      <div class="mp-legend" id="mp-legend" aria-label="凡例" hidden>
+        <span><i class="mp-sw big"></i>大事な予定</span>
+        <span><i class="mp-sw small"></i>小さな用事</span>
+        <span>時間なし＝終日（上に表示）</span>
+      </div>
+      <div id="mp-wrap" class="mp-wrap" hidden>
+        <div id="mp-weekdays" class="cal-weekdays mp-weekdays" aria-hidden="true"></div>
+        <div id="mp-grid" class="mp-grid" role="grid"></div>
+      </div>
       <p id="gt-empty" class="empty-hint pad" hidden>この期間の予定はありません</p>
       <p class="help-text pad" id="gt-help">太いバー＝大事 / 細いバー＝小さな用事（●＝期限日）。タップで編集。</p>
       <div class="fab-row"><button type="button" class="fab" id="gt-add" title="予定を追加">＋</button></div>
@@ -358,6 +367,11 @@
         <label>開始<input type="date" id="plan-start" required></label>
         <label>終了（任意）<input type="date" id="plan-end"></label>
       </div>
+      <div class="plan-row">
+        <label>開始時刻（任意）<span class="time-field"><input type="time" id="plan-start-time" step="60"><button type="button" class="time-clear" data-for="plan-start-time" aria-label="開始時刻を消す" hidden>×</button></span></label>
+        <label>終了時刻（任意）<span class="time-field"><input type="time" id="plan-end-time" step="60"><button type="button" class="time-clear" data-for="plan-end-time" aria-label="終了時刻を消す" hidden>×</button></span></label>
+      </div>
+      <p class="help-text plan-time-hint">時刻は入れなくても登録できます。終了日がないときは、終了時刻は同じ日の終わる時刻になります。</p>
       <div class="plan-colors" id="plan-colors"></div>
       <div class="dialog-actions">
         <button type="button" class="btn-danger" id="plan-delete" hidden>削除</button>
@@ -365,6 +379,17 @@
         <button type="submit" class="btn-primary">保存</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Modal: monthly-schedule day list -->
+  <dialog id="modal-mpday">
+    <h3 id="mpday-title">この日の予定</h3>
+    <ul id="mpday-list" class="mpday-list"></ul>
+    <p id="mpday-empty" class="empty-hint" hidden>この日の予定はありません</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn-secondary" id="mpday-close">閉じる</button>
+      <button type="button" class="btn-primary" id="mpday-add">＋ この日に予定を追加</button>
+    </div>
   </dialog>
 
   <!-- Lightbox -->
@@ -422,6 +447,7 @@
   <script src="js/holidays.js"></script>
   <script src="js/calendar.js"></script>
   <script src="js/gantt.js"></script>
+  <script src="js/monthplan.js"></script>
   <script src="js/notebook.js"></script>
   <script src="js/memos.js"></script>
   <script src="js/reminders.js"></script>

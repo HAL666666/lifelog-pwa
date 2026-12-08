@@ -3,6 +3,7 @@
   // Gantt-style plan view: items {id,title,start,end?,type:'big'|'small',icon?,color}
   const COLORS = ['#2563eb', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#ec4899'];
   const DAY = 864e5;
+  let prevTab = null, mpAnchor = null;
   const st = {
     tab: localStorage.getItem('gtTab') || 'all',
     range: +(localStorage.getItem('gtRange') || 3),
@@ -32,11 +33,31 @@
     return { s, e, days: Math.round((e - s) / DAY) };
   }
 
+  /* 月間の予定: text calendar sharing the 予定 view's tabs and ‹ › navigation */
+  function setMonthMode(on) {
+    const root = document.getElementById('gt-chart');
+    root.hidden = on;
+    document.getElementById('mp-wrap').hidden = !on;
+    document.getElementById('gt-ranges').hidden = on;
+    document.getElementById('view-gantt').classList.toggle('mp-mode', on);
+    document.getElementById('mp-legend').hidden = !on;
+    if (on) document.getElementById('gt-empty').hidden = true;
+  }
+  async function renderMonth() {
+    setMonthMode(true);
+    if (!mpAnchor) mpAnchor = new Date(st.anchor.getFullYear(), st.anchor.getMonth(), 1);
+    document.getElementById('gt-label').textContent = `${mpAnchor.getFullYear()}年${mpAnchor.getMonth() + 1}月`;
+    document.getElementById('gt-help').textContent = '各日に予定の名前を表示（入りきらない分は「+N」）。日付をタップすると、その日の予定を全部見られます（編集・追加もできます）。';
+    if (window.MonthPlan) await MonthPlan.render(mpAnchor);
+  }
+
   async function render() {
     const root = document.getElementById('gt-chart');
     if (!root) return;
     document.querySelectorAll('#gt-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.t === st.tab));
     document.querySelectorAll('#gt-ranges button').forEach((b) => b.classList.toggle('active', +b.dataset.r === st.range));
+    if (st.tab === 'month') return renderMonth();
+    setMonthMode(false);
     const { s, e, days } = window_();
     const last = new Date(e - DAY);
     document.getElementById('gt-label').textContent = st.range === 1
@@ -50,7 +71,9 @@
     let all = st.tab === 'habit' ? [] : await DB.getAll('plans');
     all = all.filter((p) => p.start && parse(p.start) < e && parse(p.end || p.start) >= s);
     if (st.tab !== 'all') all = all.filter((p) => p.type === st.tab);
-    all.sort((a, b) => (a.type === b.type ? 0 : a.type === 'big' ? -1 : 1) || a.start.localeCompare(b.start));
+    const tOf = (p) => (window.MonthPlan ? (MonthPlan.normTime(p.startTime) || (p.end && p.end > p.start ? '' : MonthPlan.normTime(p.endTime))) : '');
+    all.sort((a, b) => (a.type === b.type ? 0 : a.type === 'big' ? -1 : 1) || a.start.localeCompare(b.start)
+      || ((!tOf(a) !== !tOf(b)) ? (tOf(a) ? 1 : -1) : tOf(a).localeCompare(tOf(b))));
 
     // background: weekend/holiday tint + alternating week stripes
     const ws = +(localStorage.getItem('weekStart') || 0);
@@ -82,7 +105,8 @@
       const c = p.color || (big ? COLORS[0] : COLORS[3]);
       const ps = parse(p.start), pe = parse(p.end || p.start);
       const x0 = Math.max(0, x(ps)), x1 = Math.min(W, x(new Date(+pe + DAY)));
-      const label = `${p.icon ? p.icon + ' ' : ''}${p.title}${big ? '' : ' 〆' + md(pe)}${big && p.end && p.end !== p.start ? ` ${md(ps)}–${md(pe)}` : ''}`;
+      const gt = window.MonthPlan ? MonthPlan.ganttTime(p) : '';
+      const label = `${gt ? gt + ' ' : ''}${p.icon ? p.icon + ' ' : ''}${p.title}${big ? '' : ' 〆' + md(pe)}${big && p.end && p.end !== p.start ? ` ${md(ps)}–${md(pe)}` : ''}`;
       const fs = big ? 12 : 11;
       const tw = textW(label, fs) + 4;
       const bh = big ? 22 : 6;
@@ -161,15 +185,18 @@
     empty.hidden = hs.length > 0;
   }
 
-  function openForm(p) {
+  function openForm(p, defaultDate) {
     st.editing = p || null;
-    const today = key(new Date());
+    const today = defaultDate || key(new Date());
     document.getElementById('plan-modal-title').textContent = p ? '予定を編集' : '予定を追加';
     document.getElementById('plan-title').value = p ? p.title : '';
     document.getElementById('plan-icon').value = p ? p.icon || '' : '';
     document.getElementById('plan-type').value = p ? p.type : (st.tab === 'small' ? 'small' : 'big');
     document.getElementById('plan-start').value = p ? p.start : today;
     document.getElementById('plan-end').value = p ? p.end || '' : '';
+    document.getElementById('plan-start-time').value = p && window.MonthPlan ? MonthPlan.normTime(p.startTime) : '';
+    document.getElementById('plan-end-time').value = p && window.MonthPlan ? MonthPlan.normTime(p.endTime) : '';
+    syncTimeClear();
     document.getElementById('plan-delete').hidden = !p;
     const col = p ? p.color : null;
     const box = document.getElementById('plan-colors');
@@ -183,6 +210,10 @@
     let end = document.getElementById('plan-end').value || null;
     if (end && end < start) { App.toast('終了日が開始日より前です'); return; }
     if (end === start) end = null;
+    const nt = (v) => (window.MonthPlan ? MonthPlan.normTime(v) : '');
+    const startTime = nt(document.getElementById('plan-start-time').value);
+    const endTime = nt(document.getElementById('plan-end-time').value);
+    if (!end && startTime && endTime && endTime < startTime) { App.toast('終了時刻が開始時刻より前です'); return; }
     const p = Object.assign(st.editing || { id: DB.uid(), createdAt: new Date().toISOString() }, {
       title: document.getElementById('plan-title').value.trim(),
       icon: document.getElementById('plan-icon').value.trim(),
@@ -191,23 +222,63 @@
       color: (document.querySelector('input[name=plan-color]:checked') || {}).value
     });
     if (!p.title) return;
+    // optional times: store only when set, so untimed plans keep the old format
+    if (startTime) p.startTime = startTime; else delete p.startTime;
+    if (endTime) p.endTime = endTime; else delete p.endTime;
     await DB.put('plans', p);
     document.getElementById('modal-plan').close();
-    st.anchor = st.anchor && parse(start) >= window_().s && parse(start) < window_().e ? st.anchor : parse(start);
+    if (st.tab === 'month') {
+      // stay on the shown month if the plan touches it (incl. multi-day spanning into it), else jump to the plan's start month
+      mpAnchor = mpAnchor || new Date(st.anchor.getFullYear(), st.anchor.getMonth(), 1);
+      const mStart = key(mpAnchor);
+      const mEnd = key(new Date(mpAnchor.getFullYear(), mpAnchor.getMonth() + 1, 0));
+      const touches = start <= mEnd && (end || start) >= mStart;
+      if (!touches) { const ps = parse(start); mpAnchor = new Date(ps.getFullYear(), ps.getMonth(), 1); }
+    } else {
+      st.anchor = st.anchor && parse(start) >= window_().s && parse(start) < window_().e ? st.anchor : parse(start);
+    }
     render();
+  }
+
+  /* clear buttons (×) next to the optional time inputs */
+  function syncTimeClear() {
+    document.querySelectorAll('#modal-plan .time-clear').forEach((b) => {
+      b.hidden = !document.getElementById(b.dataset.for).value;
+    });
+  }
+  function initTimeFields() {
+    const modal = document.getElementById('modal-plan');
+    modal.addEventListener('click', (e) => {
+      const b = e.target.closest('.time-clear'); if (!b) return;
+      const inp = document.getElementById(b.dataset.for);
+      inp.value = '';
+      syncTimeClear();
+    });
+    ['plan-start-time', 'plan-end-time'].forEach((id) => document.getElementById(id).addEventListener('input', syncTimeClear));
+    modal.addEventListener('close', () => { if (window.MonthPlan) MonthPlan.render(mpAnchor || new Date()); });
   }
 
   function init() {
     st.anchor = new Date();
+    prevTab = st.tab;
+    if (window.MonthPlan) MonthPlan.init();
+    initTimeFields();
     document.getElementById('gt-tabs').addEventListener('click', (e) => {
       const t = e.target.dataset.t; if (!t) return;
-      st.tab = t; localStorage.setItem('gtTab', t); render();
+      st.tab = t;
+      // leaving the month view: bring the gantt to the month that was shown
+      if (prevTab === 'month' && t !== 'month' && mpAnchor) st.anchor = new Date(mpAnchor.getFullYear(), mpAnchor.getMonth(), 1);
+      prevTab = t;
+      localStorage.setItem('gtTab', t); render();
     });
     document.getElementById('gt-ranges').addEventListener('click', (e) => {
       const r = +e.target.dataset.r; if (!r) return;
       st.range = r; localStorage.setItem('gtRange', r); render();
     });
-    const nav = (dir) => { st.anchor = new Date(st.anchor.getFullYear(), st.anchor.getMonth() + dir * Math.max(1, Math.floor(st.range / 2)), 1); render(); };
+    const nav = (dir) => {
+      if (st.tab === 'month') { mpAnchor = new Date(mpAnchor.getFullYear(), mpAnchor.getMonth() + dir, 1); render(); return; }
+      st.anchor = new Date(st.anchor.getFullYear(), st.anchor.getMonth() + dir * Math.max(1, Math.floor(st.range / 2)), 1); render();
+    };
     document.getElementById('gt-prev').addEventListener('click', () => nav(-1));
     document.getElementById('gt-next').addEventListener('click', () => nav(1));
     document.getElementById('gt-add').addEventListener('click', () => (st.tab === 'habit' ? Habits.openEditor(null) : openForm()));
@@ -228,5 +299,5 @@
   }
 
   function showHabits() { st.tab = 'habit'; localStorage.setItem('gtTab', 'habit'); App.showView('gantt'); }
-  global.Gantt = { init, render, showHabits, setAnchor: (d) => { st.anchor = d; } };
+  global.Gantt = { init, render, showHabits, setAnchor: (d) => { st.anchor = d; }, openForm };
 })(window);

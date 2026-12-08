@@ -1,5 +1,5 @@
 /* Lifelog PWA service worker — caches app shell; relative to SW scope */
-const CACHE = 'lifelog-shell-v11';
+const CACHE = 'lifelog-shell-v12';
 const SHELL = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const SHELL = [
   './js/holidays.js',
   './js/calendar.js',
   './js/gantt.js',
+  './js/monthplan.js',
   './js/notebook.js',
   './js/memos.js',
   './js/reminders.js',

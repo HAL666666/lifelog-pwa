@@ -704,3 +704,108 @@ body.thumb-text-off .tt-cap { display: none; }
 #gt-tabs button[data-t="small"] { flex: 1.5; }
 #view-habits > .section-head h2 { font-size: 1.15rem; white-space: nowrap; }
 #view-habits > .section-head > span { white-space: nowrap; display: flex; gap: 4px; }
+
+/* ---- 月間の予定 (text month calendar) ---- */
+#view-gantt.mp-mode { padding-left: 0; padding-right: 0; }
+#view-gantt.mp-mode .gt-tabs { padding-left: 8px; padding-right: 8px; }
+.mp-wrap { padding: 0; }
+.mp-wrap .help-text, .mp-legend { padding-left: 8px; padding-right: 8px; }
+.mp-weekdays { padding: 2px 0; }
+.mp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  height: calc(100dvh - var(--header-h) - var(--tab-h) - var(--safe-bottom) - 228px);
+  min-height: 400px;
+}
+.mp-cell {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface);
+  padding: 1px 1px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.mp-cell.out { background: transparent; opacity: .55; }
+.mp-cell.holiday { background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
+.mp-cell.today { border-color: var(--primary); box-shadow: inset 0 0 0 1.5px var(--primary); background: color-mix(in srgb, var(--primary) 6%, var(--surface)); }
+.mp-num { flex: none; text-align: center; font-size: .72rem; font-weight: 700; line-height: 1.25; }
+.mp-cell.sun .mp-num { color: var(--danger); }
+.mp-cell.sat .mp-num { color: var(--primary); }
+.mp-cell.today .mp-num { color: #fff; }
+.mp-cell.today .mp-num { background: var(--primary); border-radius: 999px; width: 1.5em; margin: 0 auto; }
+.mp-evs { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 1px; margin-top: 0; }
+.mp-ev {
+  flex: none;
+  display: block;
+  font-size: 9.5px;
+  line-height: 12px;
+  padding: 0 0 0 3px;
+  border-radius: 2px;
+  overflow: hidden;
+  position: relative;
+}
+.mp-ev::before { content: ''; position: absolute; left: 0; top: 1px; bottom: 1px; width: 2px; background: var(--c); border-radius: 1px; }
+.mp-ev.small::before { background: repeating-linear-gradient(to bottom, var(--c) 0 2px, transparent 2px 3.5px); }
+.mp-ev .mp-t { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-ev b { font-weight: 700; font-size: 7.5px; opacity: .8; letter-spacing: -.3px; font-variant-numeric: tabular-nums; }
+.mp-cont { font-style: normal; opacity: .6; margin-right: 1px; }
+.mp-more { flex: none; font-size: 9px; line-height: 10px; color: var(--muted); text-align: center; font-weight: 700; }
+.mp-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-size: .72rem; color: var(--muted); margin: 2px 0; }
+.mp-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.mp-sw { display: inline-block; width: 14px; height: 9px; border-radius: 3px; border-left: 2px solid; }
+.mp-sw.big { background: color-mix(in srgb, #2563eb 28%, #fff); border-left-color: #2563eb; }
+.mp-sw.small { background: color-mix(in srgb, #f59e0b 12%, #fff); border-left: 2px dashed #f59e0b; }
+
+/* day list dialog (月間の予定) */
+.mpday-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 55dvh; overflow-y: auto; }
+.mpday-item {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--c);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.mpday-item.small { border-left-style: dashed; }
+.mpday-time { flex: none; min-width: 3.4em; font-size: .8rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mpday-body { min-width: 0; display: flex; flex-direction: column; }
+.mpday-title { font-weight: 600; overflow-wrap: anywhere; }
+.mpday-body small { color: var(--muted); font-size: .72rem; }
+
+/* optional time inputs in plan form */
+.time-field { position: relative; display: block; }
+.time-field input[type=time] { width: 100%; padding-right: 30px; }
+.time-clear {
+  position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+  width: 28px; height: 28px; border: none; border-radius: 50%;
+  background: var(--border); color: var(--muted); font-size: 1rem; line-height: 1; cursor: pointer;
+}
+.plan-time-hint { margin: -4px 0 8px; font-size: .75rem; }
+
+#gt-ranges[hidden], #gt-chart[hidden], #mp-wrap[hidden], .mp-ev[hidden], #mp-legend[hidden] { display: none !important; }
+
+#modal-mpday .dialog-actions { flex-direction: column; align-items: stretch; }
+#modal-mpday .dialog-actions button { width: 100%; white-space: nowrap; }
+
+#modal-plan .time-field { display: flex; align-items: center; gap: 4px; }
+#modal-plan .time-field input[type=time] { flex: 1; min-width: 0; width: auto; padding: 10px 4px; }
+#modal-plan .time-clear { position: static; transform: none; flex: none; width: 26px; height: 26px; }
+#modal-plan .time-clear[hidden] { display: none; }
+
+#view-gantt.mp-mode #gt-help { display: none; }
