@@ -8,7 +8,7 @@
   const SCHEMA = 3;              // 3 = まるごと（全ストア＋localStorage）。2 = 従来のバックアップ（読み込み可）
   const SKIP_META = ['inboxPass']; // 受信箱のパスフレーズは平文で書き出さない（新しい端末で入れ直す）
   // このアプリが使う localStorage キー（同じ github.io の他アプリのキーは触らない）
-  const LS_KEYS = ['calMode', 'weekStart', 'gtTab', 'gtRange', 'thumbOverlay', 'collagePromptDay', 'lastExportAt', 'exportReminderSnoozeUntil'];
+  const LS_KEYS = ['calMode', 'weekStart', 'gtTab', 'gtRange', 'gtCustomStart', 'gtCustomEnd', 'thumbOverlay', 'collagePromptDay', 'lastExportAt', 'exportReminderSnoozeUntil'];
   const BLOB_STORES = ['photos', 'nbpages', 'collages'];
 
   const toDataURL = (b) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });

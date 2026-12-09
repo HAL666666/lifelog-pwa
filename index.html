@@ -156,8 +156,9 @@
         <button type="button" class="icon-btn" id="gt-prev" aria-label="前へ">‹</button>
         <span id="gt-label"></span>
         <button type="button" class="icon-btn" id="gt-next" aria-label="次へ">›</button>
-        <div class="gt-ranges" id="gt-ranges"><button type="button" data-r="1">1か月</button><button type="button" data-r="3">3か月</button><button type="button" data-r="6">6か月</button></div>
+        <button type="button" class="gt-today-btn" id="gt-today" aria-label="今日へ">今日</button>
       </div>
+      <div class="gt-ranges" id="gt-ranges" role="group" aria-label="表示期間"><button type="button" data-r="d">1日</button><button type="button" data-r="w">1週間</button><button type="button" data-r="1">1か月</button><button type="button" data-r="3">3か月</button><button type="button" data-r="6">6か月</button><button type="button" data-r="c">期間指定</button></div>
       <div class="gt-chart" id="gt-chart"></div>
       <div class="mp-legend" id="mp-legend" aria-label="凡例" hidden>
         <span><i class="mp-sw big"></i>大事な予定</span>
@@ -377,6 +378,22 @@
         <button type="button" class="btn-danger" id="plan-delete" hidden>削除</button>
         <button type="button" class="btn-secondary" id="plan-cancel">キャンセル</button>
         <button type="submit" class="btn-primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: gantt custom range (期間指定) -->
+  <dialog id="modal-gtrange">
+    <form method="dialog" id="form-gtrange">
+      <h3>表示する期間を指定</h3>
+      <div class="plan-row">
+        <label>開始日<input type="date" id="gtr-start" required></label>
+        <label>終了日<input type="date" id="gtr-end" required></label>
+      </div>
+      <p class="help-text plan-time-hint" id="gtr-info"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn-secondary" id="gtr-cancel">キャンセル</button>
+        <button type="submit" class="btn-primary">この期間で表示</button>
       </div>
     </form>
   </dialog>

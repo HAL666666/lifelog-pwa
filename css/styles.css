@@ -809,3 +809,28 @@ body.thumb-text-off .tt-cap { display: none; }
 #modal-plan .time-clear[hidden] { display: none; }
 
 #view-gantt.mp-mode #gt-help { display: none; }
+
+/* ---- gantt short ranges: 1日 / 1週間 / 期間指定 (v13) ---- */
+.gt-nav #gt-label { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gt-today-btn {
+  flex: none; margin-left: 6px; height: 32px; padding: 0 12px;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--surface);
+  color: var(--primary); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer;
+}
+#gt-ranges {
+  margin: 0 8px 2px; display: flex; gap: 2px; background: var(--border); border-radius: 10px; padding: 2px;
+  overflow-x: auto; scrollbar-width: none;
+}
+#gt-ranges::-webkit-scrollbar { display: none; }
+#gt-ranges button { flex: 1 0 auto; white-space: nowrap; padding: 6px 4px; min-width: 0; }
+.gt-axis span.hol { color: var(--danger); }
+.gt-axis span.sat { color: var(--primary); }
+.gt-hl { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(15,23,42,.05); }
+.gt-hl.major { background: rgba(15,23,42,.12); }
+.gt-hl.dayb { background: rgba(15,23,42,.28); }
+.gt-sec.allday { color: var(--text); }
+.gt-item.allday .gt-bar { opacity: .85; }
+.gt-axis.stack { height: 34px; }
+.gt-axis.stack span.stk { top: 2px; padding-left: 0; border-left: none; text-align: center; line-height: 1.15; display: flex; flex-direction: column; align-items: center; }
+.gt-axis.stack span.stk b { font-weight: 600; font-size: .66rem; }
+.gt-axis.stack span.stk small { font-size: .58rem; opacity: .85; }
