@@ -11,6 +11,21 @@ import asyncio, sys
 from pathlib import Path
 from playwright.async_api import async_playwright
 
+async def set_range(page, r):
+    """v14 range scale picker: old values 1日/1週間/1か月/3か月/6か月 -> unit button + number chip."""
+    if r == 'c':
+        await page.click('#gt-ranges button[data-r="c"]'); return
+    u, n = {'d': ('d', 1), 'w': ('w', 1), '1': ('m', 1), '3': ('m', 3), '6': ('m', 6)}[r]
+    await page.click(f'#gt-ranges button[data-r="{u}"]')
+    await page.click(f'#gt-scale button[data-u="{u}"][data-n="{n}"]')
+
+async def set_time(page, field, val):
+    """v14 24h time selects ('' = 時刻なし)."""
+    h, m = (val.split(':') if val else ('', '00'))
+    await page.select_option(f'#{field}-h', h)
+    if val: await page.select_option(f'#{field}-m', m)
+
+
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8765/"
 SHOT = Path(sys.argv[2] if len(sys.argv) > 2 else "/workspace/lifelog-month-test")
 SHOT.mkdir(parents=True, exist_ok=True)
@@ -83,7 +98,7 @@ async def main():
         await page.fill('#plan-title', '歯医者')
         await page.select_option('#plan-type', 'small')
         await page.fill('#plan-start', '2026-12-08')
-        await page.fill('#plan-start-time', '14:00')
+        await set_time(page, 'plan-start-time', '14:00')
         await page.click('#form-plan button[type=submit]'); await page.wait_for_timeout(400)
         rows = await plans()
         d = [r for r in rows if r['title'] == '歯医者']
@@ -104,7 +119,7 @@ async def main():
         await page.click('#mp-grid .mp-cell[data-date="2026-12-15"]'); await page.wait_for_timeout(300)
         await page.click('#mpday-list .mpday-item:has-text("クーポン期限")'); await page.wait_for_timeout(300)
         check('edit_form_time_empty_for_old', (await page.input_value('#plan-start-time')) == '')
-        await page.fill('#plan-start-time', '18:30')
+        await set_time(page, 'plan-start-time', '18:30')
         await page.click('#form-plan button[type=submit]'); await page.wait_for_timeout(400)
         d = [r for r in await plans() if r['id'] == 'o2'][0]
         check('edit_add_time', d.get('startTime') == '18:30', d)
@@ -148,7 +163,7 @@ async def main():
         # --- add for that day from dialog
         await page.click('#mpday-add'); await page.wait_for_timeout(300)
         check('add_for_day_prefills_date', (await page.input_value('#plan-start')) == '2026-12-08')
-        await page.fill('#plan-title', '図書館'); await page.fill('#plan-start-time', '16:00'); await page.fill('#plan-end-time', '17:00')
+        await page.fill('#plan-title', '図書館'); await set_time(page, 'plan-start-time', '16:00'); await set_time(page, 'plan-end-time', '17:00')
         await page.click('#form-plan button[type=submit]'); await page.wait_for_timeout(400)
         d = [r for r in await plans() if r['title'] == '図書館']
         check('add_with_start_end_time', len(d) == 1 and d[0].get('startTime') == '16:00' and d[0].get('endTime') == '17:00', d)
@@ -159,7 +174,7 @@ async def main():
         # --- end time before start time on same day rejected
         await page.click('#gt-add'); await page.wait_for_timeout(300)
         await page.fill('#plan-title', '逆順'); await page.fill('#plan-start', '2026-12-09')
-        await page.fill('#plan-start-time', '15:00'); await page.fill('#plan-end-time', '14:00')
+        await set_time(page, 'plan-start-time', '15:00'); await set_time(page, 'plan-end-time', '14:00')
         await page.click('#form-plan button[type=submit]'); await page.wait_for_timeout(300)
         check('reject_end_time_before_start', not any(r['title'] == '逆順' for r in await plans()) and await page.evaluate("document.getElementById('modal-plan').open"))
         await page.click('#plan-cancel'); await page.wait_for_timeout(200)

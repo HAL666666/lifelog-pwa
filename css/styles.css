@@ -798,7 +798,7 @@ body.thumb-text-off .tt-cap { display: none; }
 }
 .plan-time-hint { margin: -4px 0 8px; font-size: .75rem; }
 
-#gt-ranges[hidden], #gt-chart[hidden], #mp-wrap[hidden], .mp-ev[hidden], #mp-legend[hidden] { display: none !important; }
+#gt-ranges[hidden], #gt-scale[hidden], #gt-tools[hidden], #gt-chart[hidden], #mp-wrap[hidden], .mp-ev[hidden], #mp-legend[hidden] { display: none !important; }
 
 #modal-mpday .dialog-actions { flex-direction: column; align-items: stretch; }
 #modal-mpday .dialog-actions button { width: 100%; white-space: nowrap; }
@@ -834,3 +834,31 @@ body.thumb-text-off .tt-cap { display: none; }
 .gt-axis.stack span.stk { top: 2px; padding-left: 0; border-left: none; text-align: center; line-height: 1.15; display: flex; flex-direction: column; align-items: center; }
 .gt-axis.stack span.stk b { font-weight: 600; font-size: .66rem; }
 .gt-axis.stack span.stk small { font-size: .58rem; opacity: .85; }
+
+/* ---- gantt v14: 24h time selects, 日/週/月 scale picker, reorder, deadline sort ---- */
+.plan-times { display: grid; gap: 2px; }
+#modal-plan .plan-times label { margin-bottom: 4px; }
+#modal-plan .tsel { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+#modal-plan .tsel select { flex: none; width: 4.6em; min-width: 0; padding: 10px 4px; font: inherit; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); }
+#modal-plan .tsel select:disabled { opacity: .45; }
+.tsel-u { font-size: .85rem; color: var(--muted); margin-right: 6px; }
+#modal-plan .tsel .time-clear { margin-left: auto; width: 32px; height: 32px; }
+.gt-ranges button[data-r="d"]::after, .gt-ranges button[data-r="w"]::after, .gt-ranges button[data-r="m"]::after { content: ' ▾'; font-size: .6rem; opacity: .6; }
+.gt-ranges button[aria-expanded="true"]::after { content: ' ▴'; opacity: 1; }
+.gt-scale { margin: 0 8px 4px; padding: 6px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 4px 14px rgba(15,23,42,.1); }
+.gt-scale b { font-size: .75rem; color: var(--muted); margin: 0 4px; }
+.gt-scale button { min-width: 48px; height: 38px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: .85rem; cursor: pointer; }
+.gt-scale button.on { background: linear-gradient(135deg, #3b82f6, #6366f1); color: #fff; border-color: transparent; font-weight: 700; }
+.gt-tools { display: flex; gap: 6px; margin: 2px 8px 2px; }
+.gt-tools button { flex: 1; height: 36px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: .8rem; cursor: pointer; white-space: nowrap; }
+.gt-tools button:active { background: var(--border); }
+.gto-note { margin: -6px 0 8px; font-size: .75rem; }
+.gto-list { max-height: 52vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.gto-sec { font-size: .72rem; font-weight: 700; color: var(--muted); margin: 8px 2px 4px; letter-spacing: .05em; }
+.gto-row { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.gto-row .gto-t { flex: 1; min-width: 0; font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gto-row .gto-t i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--c); }
+.gto-row button { flex: none; width: 44px; height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 1.1rem; cursor: pointer; }
+.gto-row button:disabled { opacity: .3; }
+.gto-row.moved { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.gto-empty { padding: 16px 4px; color: var(--muted); font-size: .85rem; }

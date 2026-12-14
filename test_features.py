@@ -6,6 +6,21 @@ import asyncio, json, os, subprocess, sys
 from pathlib import Path
 from playwright.async_api import async_playwright
 
+async def set_range(page, r):
+    """v14 range scale picker: old values 1日/1週間/1か月/3か月/6か月 -> unit button + number chip."""
+    if r == 'c':
+        await page.click('#gt-ranges button[data-r="c"]'); return
+    u, n = {'d': ('d', 1), 'w': ('w', 1), '1': ('m', 1), '3': ('m', 3), '6': ('m', 6)}[r]
+    await page.click(f'#gt-ranges button[data-r="{u}"]')
+    await page.click(f'#gt-scale button[data-u="{u}"][data-n="{n}"]')
+
+async def set_time(page, field, val):
+    """v14 24h time selects ('' = 時刻なし)."""
+    h, m = (val.split(':') if val else ('', '00'))
+    await page.select_option(f'#{field}-h', h)
+    if val: await page.select_option(f'#{field}-m', m)
+
+
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8765/"
 SHOT = Path(sys.argv[2] if len(sys.argv) > 2 else "/workspace/lifelog-pwa-screens")
 SHOT.mkdir(parents=True, exist_ok=True)
@@ -198,12 +213,12 @@ async def main():
         rows = await page.locator(".gt-hrow").count(); segs = await page.locator(".gt-hseg").count()
         dim = await page.locator(".gt-hseg.all").count(); miss = await page.locator(".gt-hmiss").count()
         check("habit_gantt", rows == 2 and segs >= 4 and dim >= 1 and miss >= 3, (rows, segs, dim, miss))
-        await page.click('#gt-ranges button[data-r="1"]'); await page.wait_for_timeout(300)
+        await set_range(page, '1'); await page.wait_for_timeout(300)
         await page.screenshot(path=str(SHOT / "habit-gantt.png"))
         for r in ("3", "6"):
-            await page.click(f'#gt-ranges button[data-r="{r}"]'); await page.wait_for_timeout(200)
+            await set_range(page, r); await page.wait_for_timeout(200)
             check(f"habit_gantt_{r}m", await page.locator(".gt-hrow").count() == 2)
-        await page.click('#gt-tabs button[data-t="all"]'); await page.click('#gt-ranges button[data-r="3"]')
+        await page.click('#gt-tabs button[data-t="all"]'); await set_range(page, '3')
 
         # --- inbox habit via make-inbox.py (local only: needs a file served from this repo) ---
         if LOCAL:

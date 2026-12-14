@@ -6,8 +6,7 @@
   let prevTab = null, mpAnchor = null;
   const st = {
     tab: localStorage.getItem('gtTab') || 'all',
-    range: readRange(),
-    anchor: null, editing: null
+    unit: 'm', n: 3, anchor: null, editing: null, groups: [], pop: null
   };
   const pad = (n) => String(n).padStart(2, '0');
   const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -29,10 +28,22 @@
   /* Display span (gtRange): 'd' = 1日, 'w' = 1週間, '1'/'3'/'6' = months (old values), 'c' = 期間指定.
      Custom range dates live in gtCustomStart / gtCustomEnd (YYYY-MM-DD, both inclusive). */
   const WDN = ['日', '月', '火', '水', '木', '金', '土'];
-  function readRange() {
-    const v = localStorage.getItem('gtRange');
-    return ['d', 'w', '1', '3', '6', 'c'].includes(v) ? v : '3';
+  /* v14: gtRange = unit + count: 'd1'..'d6' (日), 'w1'..'w3' (週), 'm1','m2','m3','m6','m12' (月), 'c' (期間指定).
+     Old saved values map: 'd'→d1, 'w'→w1, '1'→m1, '3'→m3, '6'→m6. Unknown values → m3. */
+  const SCALES = { d: [1, 2, 3, 4, 5, 6], w: [1, 2, 3], m: [1, 2, 3, 6, 12] };
+  const UNIT_JA = { d: '日', w: '週', m: '月' };
+  const scaleText = (u, n) => (u === 'm' ? n + 'か月' : n + UNIT_JA[u]);
+  function parseRange(v) {
+    if (v === 'c') return { unit: 'c', n: 1 };
+    const L = { d: ['d', 1], w: ['w', 1], 1: ['m', 1], 3: ['m', 3], 6: ['m', 6] };
+    if (typeof v === 'string' && Object.prototype.hasOwnProperty.call(L, v)) return { unit: L[v][0], n: L[v][1] };
+    const m = /^([dwm])(\d{1,2})$/.exec(v || '');
+    if (m && SCALES[m[1]].includes(+m[2])) return { unit: m[1], n: +m[2] };
+    return { unit: 'm', n: 3 };
   }
+  const readRange = () => parseRange(localStorage.getItem('gtRange'));
+  const saveRange = () => localStorage.setItem('gtRange', st.unit === 'c' ? 'c' : st.unit + st.n);
+  Object.assign(st, readRange());
   const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
   const dayDiff = (a, b) => Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / DAY);
   const wsDay = () => (localStorage.getItem('weekStart') === '1' ? 1 : 0);
@@ -49,20 +60,20 @@
 
   function window_() {
     const a = st.anchor;
-    const r = st.range;
+    const r = st.unit;
     let s, e;
     if (r === 'd') {
-      s = new Date(a.getFullYear(), a.getMonth(), a.getDate()); e = addDays(s, 1);
+      s = new Date(a.getFullYear(), a.getMonth(), a.getDate()); e = addDays(s, st.n);
     } else if (r === 'w') {
       const d0 = new Date(a.getFullYear(), a.getMonth(), a.getDate());
-      s = addDays(d0, -((d0.getDay() - wsDay() + 7) % 7)); e = addDays(s, 7);
+      s = addDays(d0, -((d0.getDay() - wsDay() + 7) % 7)); e = addDays(s, 7 * st.n);
     } else if (r === 'c') {
       const c = customRange();
       if (c) { s = c.s; e = addDays(c.last, 1); }
       else { s = new Date(a.getFullYear(), a.getMonth(), a.getDate()); e = addDays(s, 7); }
     } else {
       s = new Date(a.getFullYear(), a.getMonth(), 1);
-      e = new Date(a.getFullYear(), a.getMonth() + (+r || 3), 1);
+      e = new Date(a.getFullYear(), a.getMonth() + st.n, 1);
     }
     const days = Math.max(1, dayDiff(s, e));
     // hour scale for 1日 and custom ranges of 1–2 days; day scale otherwise
@@ -102,15 +113,17 @@
   }
   /* Day-column axis label for the day-scale chart (old month ranges, long custom ranges, habits). */
   function dayAxisLabel(d, i, days, dw, ws) {
-    const r = st.range;
-    if (r === 'd') return i === 0 ? `${md(d)}(${WDN[d.getDay()]})` : '';
-    if (r === 'w' || (r === 'c' && days <= 31)) {
+    const r = st.unit;
+    if (r === 'd' && st.n === 1) return i === 0 ? `${md(d)}(${WDN[d.getDay()]})` : '';
+    if (r === 'd' || r === 'w' || (r === 'c' && days <= 31)) {
       if (dw >= 40) return `${md(d)}(${WDN[d.getDay()]})`;
       if (dw >= 22) return md(d);
       return d.getDate() === 1 ? `${d.getMonth() + 1}月` : (i % 5 === 0 || d.getDay() === ws ? String(d.getDate()) : '');
     }
-    if (r === '1') return d.getDate() === 1 || d.getDay() === ws ? md(d) : '';
-    return d.getDate() === 1 ? `${d.getMonth() + 1}月` : (r === '3' && d.getDate() === 15 ? '15' : '');
+    if (r === 'm' && st.n <= 2) return d.getDate() === 1 || d.getDay() === ws ? md(d) : '';
+    if (d.getDate() !== 1) return r === 'm' && st.n === 3 && d.getDate() === 15 ? '15' : '';
+    if (r === 'm' && st.n >= 12) return d.getMonth() === 0 ? `${d.getFullYear() % 100}/1` : String(d.getMonth() + 1);
+    return `${d.getMonth() + 1}月`;
   }
   function planLabel(p) {
     const big = p.type === 'big';
@@ -158,8 +171,19 @@
   }
   const typeOrder = (a, b) => (a.type === b.type ? 0 : a.type === 'big' ? -1 : 1);
   const tOf = (p) => (window.MonthPlan ? (MonthPlan.normTime(p.startTime) || (p.end && p.end > p.start ? '' : MonthPlan.normTime(p.endTime))) : '');
-  const oldSort = (a, b) => typeOrder(a, b) || a.start.localeCompare(b.start)
+  const oldSort = (a, b) => typeOrder(a, b) || (a.start || '').localeCompare(b.start || '')
     || ((!tOf(a) !== !tOf(b)) ? (tOf(a) ? 1 : -1) : tOf(a).localeCompare(tOf(b)));
+  /* v14 manual order: optional numeric p.order. Plans that have one come first (ascending);
+     plans without (all old data) keep the previous ordering after them. */
+  const hasOrd = (p) => typeof p.order === 'number' && isFinite(p.order);
+  const manual = (a, b) => (hasOrd(a) && hasOrd(b) ? a.order - b.order : hasOrd(a) ? -1 : hasOrd(b) ? 1 : 0);
+  const viewSort = (a, b) => typeOrder(a, b) || manual(a, b) || oldSort(a, b);
+  /* remember the groups of rows drawn (for the 並べ替え dialog): [{name, ids}] in display order */
+  function setGroups(list) {
+    if (st.tab === 'all') {
+      st.groups = [['大事', 'big'], ['小さな用事', 'small']].map(([name, t]) => ({ name, ids: list.filter((p) => p.type === t).map((p) => p.id) })).filter((g) => g.ids.length);
+    } else st.groups = [{ name: st.tab === 'small' ? '小さな用事' : '大事', ids: list.map((p) => p.id) }];
+  }
 
   /* Is the part of the plan visible in [s,e) a whole-day block (no time inside the window)? */
   function allDayInWindow(p, s, e) {
@@ -176,8 +200,9 @@
     const total = +e - +s;
     const X = (t) => ((t - +s) / total) * W;
     const all = await loadPlans(s, e);
-    const ad = all.filter((p) => allDayInWindow(p, s, e)).sort(oldSort);
-    const tm = all.filter((p) => !allDayInWindow(p, s, e)).sort((a, b) => planSpan(a).a - planSpan(b).a || typeOrder(a, b));
+    const ad = all.filter((p) => allDayInWindow(p, s, e)).sort((a, b) => manual(a, b) || oldSort(a, b));
+    const tm = all.filter((p) => !allDayInWindow(p, s, e)).sort((a, b) => manual(a, b) || planSpan(a).a - planSpan(b).a || typeOrder(a, b));
+    st.groups = [{ name: '終日', ids: ad.map((p) => p.id) }, { name: '時間あり', ids: tm.map((p) => p.id) }].filter((g) => g.ids.length);
     // background: day tint + hour gridlines
     let bg = '';
     for (let i = 0; i < days; i++) {
@@ -234,7 +259,8 @@
     const W = root.clientWidth || 312;
     const dw = W / days;
     const X = (t) => ((t - +s) / DAY) * dw;
-    const all = (await loadPlans(s, e)).sort(oldSort);
+    const all = (await loadPlans(s, e)).sort(viewSort);
+    setGroups(all);
     const ws = wsDay();
     // two-line axis labels (date / weekday) when a day column is too narrow for "12/10(木)"
     const stack = dw < 58 && dw >= 22;
@@ -291,6 +317,8 @@
     root.hidden = on;
     document.getElementById('mp-wrap').hidden = !on;
     document.getElementById('gt-ranges').hidden = on;
+    if (on) closeScale();
+    document.getElementById('gt-tools').hidden = on || st.tab === 'habit';
     document.getElementById('view-gantt').classList.toggle('mp-mode', on);
     document.getElementById('mp-legend').hidden = !on;
     if (on) document.getElementById('gt-empty').hidden = true;
@@ -307,22 +335,23 @@
     const root = document.getElementById('gt-chart');
     if (!root) return;
     document.querySelectorAll('#gt-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.t === st.tab));
-    document.querySelectorAll('#gt-ranges button').forEach((b) => b.classList.toggle('active', b.dataset.r === st.range));
+    st.groups = [];
+    syncRangeButtons();
     if (st.tab === 'month') return renderMonth();
     setMonthMode(false);
     const { s, e, days, scale } = window_();
     const last = addDays(e, -1);
-    const r = st.range;
+    const r = st.unit;
     const ymd = (d) => `${d.getFullYear()}/${md(d)}`;
     const full = (d) => `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日(${WDN[d.getDay()]})`;
     let lblText;
-    if (r === 'd' || (r === 'c' && days === 1)) lblText = full(s);
-    else if (r === 'w' || r === 'c') lblText = `${ymd(s)}–${s.getFullYear() !== last.getFullYear() ? ymd(last) : md(last)}`;
-    else if (r === '1') lblText = `${s.getFullYear()}年${s.getMonth() + 1}月`;
+    if (days === 1) lblText = full(s);
+    else if (r === 'd' || r === 'w' || r === 'c') lblText = `${ymd(s)}–${s.getFullYear() !== last.getFullYear() ? ymd(last) : md(last)}`;
+    else if (st.n === 1) lblText = `${s.getFullYear()}年${s.getMonth() + 1}月`;
     else lblText = `${s.getFullYear()}/${s.getMonth() + 1}–${last.getFullYear() !== s.getFullYear() ? last.getFullYear() + '/' : ''}${last.getMonth() + 1}月`;
     document.getElementById('gt-label').textContent = lblText;
     if (st.tab !== 'habit' && scale === 'hour') return renderHours(root, { s, e, days });
-    if (st.tab !== 'habit' && (r === 'w' || (r === 'c' && days <= 31))) return renderDaysTimed(root, { s, e, days });
+    if (st.tab !== 'habit' && (r === 'd' || r === 'w' || (r === 'c' && days <= 31))) return renderDaysTimed(root, { s, e, days });
     const W = root.clientWidth || 366;
     const dw = W / days;
     const x = (d) => ((d - s) / DAY) * dw;
@@ -331,9 +360,8 @@
     let all = st.tab === 'habit' ? [] : await DB.getAll('plans');
     all = all.filter((p) => p.start && parse(p.start) < e && parse(p.end || p.start) >= s);
     if (st.tab !== 'all') all = all.filter((p) => p.type === st.tab);
-    const tOf = (p) => (window.MonthPlan ? (MonthPlan.normTime(p.startTime) || (p.end && p.end > p.start ? '' : MonthPlan.normTime(p.endTime))) : '');
-    all.sort((a, b) => (a.type === b.type ? 0 : a.type === 'big' ? -1 : 1) || a.start.localeCompare(b.start)
-      || ((!tOf(a) !== !tOf(b)) ? (tOf(a) ? 1 : -1) : tOf(a).localeCompare(tOf(b))));
+    all.sort(viewSort);
+    setGroups(all);
 
     // background: weekend/holiday tint + alternating week stripes
     const ws = +(localStorage.getItem('weekStart') || 0);
@@ -346,7 +374,7 @@
       if (cls) bg += `<i class="gt-col ${cls}" style="left:${(i * dw).toFixed(2)}px;width:${dw.toFixed(2) }px"${hol ? ` title="${hol}"` : ''}></i>`;
     }
     // axis
-    const stackOld = st.tab === 'habit' && (st.range === 'w' || ((st.range === 'c' || st.range === 'd') && days <= 31)) && dw < 58 && dw >= 14;
+    const stackOld = st.tab === 'habit' && (st.unit === 'w' || st.unit === 'd' || (st.unit === 'c' && days <= 31)) && dw < 58 && dw >= 14;
     let ax = '';
     for (let i = 0; i < days; i++) {
       const d = new Date(s.getFullYear(), s.getMonth(), s.getDate() + i);
@@ -479,11 +507,111 @@
       if (!isKey(a) || !isKey(b)) { App.toast('開始日と終了日を選んでください'); return; }
       if (b < a) { App.toast('終了日が開始日より前です'); return; }
       setCustom(parse(a), parse(b));
-      st.range = 'c'; localStorage.setItem('gtRange', 'c');
+      st.unit = 'c'; saveRange();
       st.anchor = parse(a);
       dlg.close();
       render();
     });
+  }
+
+  /* ---------- 日 / 週 / 月 scale picker ---------- */
+  function syncRangeButtons() {
+    document.querySelectorAll('#gt-ranges button').forEach((b) => {
+      const u = b.dataset.r, on = u === st.unit;
+      b.classList.toggle('active', on);
+      if (u !== 'c') {
+        b.textContent = on ? scaleText(u, st.n) : UNIT_JA[u];
+        b.setAttribute('aria-expanded', String(st.pop === u));
+      }
+    });
+    const pop = document.getElementById('gt-scale');
+    if (pop) pop.hidden = !st.pop;
+  }
+  function openScale(u) {
+    st.pop = u;
+    const pop = document.getElementById('gt-scale');
+    pop.innerHTML = `<b>${UNIT_JA[u]}の長さ</b>` + SCALES[u].map((n) => `<button type="button" data-u="${u}" data-n="${n}" class="${st.unit === u && st.n === n ? 'on' : ''}">${scaleText(u, n)}</button>`).join('');
+    syncRangeButtons();
+  }
+  function closeScale() { st.pop = null; const pop = document.getElementById('gt-scale'); if (pop) pop.hidden = true; }
+  function applyScale(u, n) {
+    // keep the period on screen when switching span
+    if (st.unit === 'c' || st.unit === 'd' || st.unit === 'w') st.anchor = window_().s;
+    st.unit = u; st.n = n; saveRange();
+    closeScale();
+    return render();
+  }
+
+  /* ---------- reorder (並べ替え) & deadline sort (期限が近い順) ---------- */
+  async function applyOrder(list) {
+    // list: plans in desired global order -> additive numeric 'order' 0..N-1; returns previous values of changed ones
+    const prev = [];
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (p.order === i) continue;
+      prev.push({ id: p.id, order: hasOrd(p) ? p.order : undefined });
+      p.order = i;
+      await DB.put('plans', p);
+    }
+    return prev;
+  }
+  async function restoreOrder(prev) {
+    for (const o of prev) {
+      const p = await DB.get('plans', o.id); if (!p) continue;
+      if (o.order === undefined) delete p.order; else p.order = o.order;
+      await DB.put('plans', p);
+    }
+  }
+  const baseOrder = (a, b) => manual(a, b) || oldSort(a, b) || String(a.id).localeCompare(String(b.id));
+  async function moveItem(id, dir) {
+    const g = st.groups.find((x) => x.ids.includes(id)); if (!g) return;
+    const i = g.ids.indexOf(id), j = i + dir;
+    if (j < 0 || j >= g.ids.length) return;
+    const all = (await DB.getAll('plans')).sort(baseOrder);
+    const byId = new Map(all.map((p) => [p.id, p]));
+    const ids = g.ids.slice(); [ids[i], ids[j]] = [ids[j], ids[i]];
+    const pos = ids.map((x) => all.findIndex((p) => p.id === x)).sort((a, b) => a - b);
+    if (pos.some((x) => x < 0)) return;
+    ids.forEach((x, k) => { all[pos[k]] = byId.get(x); });
+    await applyOrder(all);
+  }
+  function openOrderDialog() {
+    document.getElementById('modal-gtorder').showModal();
+    return fillOrderDialog();
+  }
+  async function fillOrderDialog(movedId) {
+    const box = document.getElementById('gto-list'), top = box.scrollTop;
+    const plans = new Map((await DB.getAll('plans')).map((p) => [p.id, p]));
+    if (!st.groups.length) { box.innerHTML = '<p class="gto-empty">この表示には並べ替える予定がありません。</p>'; return; }
+    box.innerHTML = st.groups.map((g) => `<div class="gto-sec">${esc(g.name)}</div>` + g.ids.map((id, i) => {
+      const p = plans.get(id); if (!p) return '';
+      const c = p.color || (p.type === 'big' ? COLORS[0] : COLORS[3]);
+      return `<div class="gto-row${id === movedId ? ' moved' : ''}" data-id="${esc(id)}"><span class="gto-t" style="--c:${c}"><i></i>${esc(planLabel(p))}</span><button type="button" data-d="-1" aria-label="上へ" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" data-d="1" aria-label="下へ" ${i === g.ids.length - 1 ? 'disabled' : ''}>↓</button></div>`;
+    }).join('')).join('');
+    box.scrollTop = top;
+  }
+  /* deadline = end date (or the start date when there is no end) + end time
+     (no end time: the start time of a single-day plan, else end of day) */
+  function deadlineKey(p) {
+    const multi = p.end && p.end > p.start;
+    const d = multi ? p.end : p.start || '9999-99-99';
+    const t = normT(p.endTime) || (!multi && normT(p.startTime)) || '24:00';
+    return d + ' ' + t;
+  }
+  function undoToast(msg, undo) {
+    const el = document.getElementById('gt-undo-toast');
+    el.querySelector('span').textContent = msg; el.hidden = false;
+    el.querySelector('button').onclick = async () => { el.hidden = true; await undo(); };
+    clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 6000);
+  }
+  async function sortByDeadline() {
+    const all = await DB.getAll('plans');
+    if (all.length < 2) { App.toast('並べ替える予定がありません'); return; }
+    all.sort((a, b) => deadlineKey(a).localeCompare(deadlineKey(b)) || (a.start || '').localeCompare(b.start || '') || baseOrder(a, b));
+    const prev = await applyOrder(all);
+    await render();
+    if (!prev.length) { App.toast('すでに期限が近い順です'); return; }
+    undoToast('期限が近い順に並べました', async () => { await restoreOrder(prev); await render(); });
   }
 
   function openForm(p, defaultDate) {
@@ -495,9 +623,8 @@
     document.getElementById('plan-type').value = p ? p.type : (st.tab === 'small' ? 'small' : 'big');
     document.getElementById('plan-start').value = p ? p.start : today;
     document.getElementById('plan-end').value = p ? p.end || '' : '';
-    document.getElementById('plan-start-time').value = p && window.MonthPlan ? MonthPlan.normTime(p.startTime) : '';
-    document.getElementById('plan-end-time').value = p && window.MonthPlan ? MonthPlan.normTime(p.endTime) : '';
-    syncTimeClear();
+    setTimeField('plan-start-time', p && window.MonthPlan ? MonthPlan.normTime(p.startTime) : '');
+    setTimeField('plan-end-time', p && window.MonthPlan ? MonthPlan.normTime(p.endTime) : '');
     document.getElementById('plan-delete').hidden = !p;
     const col = p ? p.color : null;
     const box = document.getElementById('plan-colors');
@@ -538,12 +665,37 @@
     } else {
       const w = window_();
       const inWin = parse(start) >= w.s && parse(start) < w.e;
-      if (!inWin && st.range === 'c') { const ps = parse(start); setCustom(ps, addDays(ps, w.days - 1)); }
+      if (!inWin && st.unit === 'c') { const ps = parse(start); setCustom(ps, addDays(ps, w.days - 1)); }
       st.anchor = st.anchor && inWin ? st.anchor : parse(start);
     }
     render();
   }
 
+  /* v14: 24h time entry = hour select (-- or 00–23) + minute select (5-min steps, plus an existing odd minute).
+     The hidden input #plan-start-time / #plan-end-time keeps the stored 'HH:MM' string ('' = no time),
+     so saved data stays exactly as before. Independent of the Android locale AM/PM picker. */
+  function fillMinutes(sel, keep) {
+    const mins = [];
+    for (let m = 0; m < 60; m += 5) mins.push(m);
+    if (keep != null && !mins.includes(keep)) { mins.push(keep); mins.sort((a, b) => a - b); }
+    sel.innerHTML = mins.map((m) => `<option value="${pad(m)}">${pad(m)}</option>`).join('');
+  }
+  function setTimeField(id, val) {
+    const v = normT(val);
+    const inp = document.getElementById(id), h = document.getElementById(id + '-h'), m = document.getElementById(id + '-m');
+    inp.value = v;
+    h.value = v ? v.slice(0, 2) : '';
+    fillMinutes(m, v ? +v.slice(3, 5) : null);
+    m.value = v ? v.slice(3, 5) : '00';
+    m.disabled = !v;
+    syncTimeClear();
+  }
+  function composeTime(id) {
+    const inp = document.getElementById(id), h = document.getElementById(id + '-h'), m = document.getElementById(id + '-m');
+    if (!h.value) { inp.value = ''; m.disabled = true; m.value = '00'; }
+    else { m.disabled = false; inp.value = h.value + ':' + (m.value || '00'); }
+    syncTimeClear();
+  }
   /* clear buttons (×) next to the optional time inputs */
   function syncTimeClear() {
     document.querySelectorAll('#modal-plan .time-clear').forEach((b) => {
@@ -552,13 +704,15 @@
   }
   function initTimeFields() {
     const modal = document.getElementById('modal-plan');
+    ['plan-start-time', 'plan-end-time'].forEach((id) => {
+      fillMinutes(document.getElementById(id + '-m'), null);
+      document.getElementById(id + '-h').addEventListener('change', () => composeTime(id));
+      document.getElementById(id + '-m').addEventListener('change', () => composeTime(id));
+    });
     modal.addEventListener('click', (e) => {
       const b = e.target.closest('.time-clear'); if (!b) return;
-      const inp = document.getElementById(b.dataset.for);
-      inp.value = '';
-      syncTimeClear();
+      setTimeField(b.dataset.for, '');
     });
-    ['plan-start-time', 'plan-end-time'].forEach((id) => document.getElementById(id).addEventListener('input', syncTimeClear));
     modal.addEventListener('close', () => { if (window.MonthPlan) MonthPlan.render(mpAnchor || new Date()); });
   }
 
@@ -577,20 +731,31 @@
     });
     document.getElementById('gt-ranges').addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
-      const r = b.dataset.r; if (!['d', 'w', '1', '3', '6', 'c'].includes(r)) return;
-      if (r === 'c') { openRangeDialog(); return; }
-      // keep the shown period in view when changing span
-      const w = window_();
-      if (st.range === 'c' || st.range === 'd' || st.range === 'w') st.anchor = w.s;
-      st.range = r; localStorage.setItem('gtRange', r); render();
+      const r = b.dataset.r; if (!['d', 'w', 'm', 'c'].includes(r)) return;
+      if (r === 'c') { closeScale(); syncRangeButtons(); openRangeDialog(); return; }
+      if (st.pop === r) { closeScale(); syncRangeButtons(); } else openScale(r);
+    });
+    document.getElementById('gt-scale').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-n]'); if (!b) return;
+      applyScale(b.dataset.u, +b.dataset.n);
+    });
+    document.getElementById('gt-reorder').addEventListener('click', openOrderDialog);
+    document.getElementById('gt-deadline').addEventListener('click', sortByDeadline);
+    document.getElementById('gto-close').addEventListener('click', () => document.getElementById('modal-gtorder').close());
+    document.getElementById('gto-list').addEventListener('click', async (e) => {
+      const b = e.target.closest('button[data-d]'); if (!b || b.disabled) return;
+      const id = b.closest('.gto-row').dataset.id;
+      await moveItem(id, +b.dataset.d);
+      await render();
+      await fillOrderDialog(id);
     });
     const nav = (dir) => {
       if (st.tab === 'month') { mpAnchor = new Date(mpAnchor.getFullYear(), mpAnchor.getMonth() + dir, 1); render(); return; }
       const w = window_();
-      if (st.range === 'd') st.anchor = addDays(w.s, dir);
-      else if (st.range === 'w') st.anchor = addDays(w.s, dir * 7);
-      else if (st.range === 'c') { const ns = addDays(w.s, dir * w.days); setCustom(ns, addDays(ns, w.days - 1)); st.anchor = ns; }
-      else st.anchor = new Date(st.anchor.getFullYear(), st.anchor.getMonth() + dir * Math.max(1, Math.floor((+st.range || 3) / 2)), 1);
+      if (st.unit === 'd') st.anchor = addDays(w.s, dir * st.n);
+      else if (st.unit === 'w') st.anchor = addDays(w.s, dir * 7 * st.n);
+      else if (st.unit === 'c') { const ns = addDays(w.s, dir * w.days); setCustom(ns, addDays(ns, w.days - 1)); st.anchor = ns; }
+      else st.anchor = new Date(w.s.getFullYear(), w.s.getMonth() + dir * st.n, 1);
       render();
     };
     document.getElementById('gt-prev').addEventListener('click', () => nav(-1));
@@ -598,7 +763,7 @@
     document.getElementById('gt-today').addEventListener('click', () => {
       const t = new Date(); const t0 = new Date(t.getFullYear(), t.getMonth(), t.getDate());
       if (st.tab === 'month') mpAnchor = new Date(t0.getFullYear(), t0.getMonth(), 1);
-      else if (st.range === 'c') {
+      else if (st.unit === 'c') {
         const w = window_();
         if (!(t0 >= w.s && t0 < w.e)) { setCustom(t0, addDays(t0, w.days - 1)); }
         st.anchor = t0;

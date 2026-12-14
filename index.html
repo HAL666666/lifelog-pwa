@@ -158,7 +158,9 @@
         <button type="button" class="icon-btn" id="gt-next" aria-label="次へ">›</button>
         <button type="button" class="gt-today-btn" id="gt-today" aria-label="今日へ">今日</button>
       </div>
-      <div class="gt-ranges" id="gt-ranges" role="group" aria-label="表示期間"><button type="button" data-r="d">1日</button><button type="button" data-r="w">1週間</button><button type="button" data-r="1">1か月</button><button type="button" data-r="3">3か月</button><button type="button" data-r="6">6か月</button><button type="button" data-r="c">期間指定</button></div>
+      <div class="gt-ranges" id="gt-ranges" role="group" aria-label="表示期間"><button type="button" data-r="d" aria-haspopup="true">日</button><button type="button" data-r="w" aria-haspopup="true">週</button><button type="button" data-r="m" aria-haspopup="true">月</button><button type="button" data-r="c">期間指定</button></div>
+      <div class="gt-scale" id="gt-scale" role="group" aria-label="期間の長さ" hidden></div>
+      <div class="gt-tools" id="gt-tools"><button type="button" id="gt-reorder">↕ 並べ替え</button><button type="button" id="gt-deadline">⏰ 期限が近い順</button></div>
       <div class="gt-chart" id="gt-chart"></div>
       <div class="mp-legend" id="mp-legend" aria-label="凡例" hidden>
         <span><i class="mp-sw big"></i>大事な予定</span>
@@ -172,6 +174,7 @@
       <p id="gt-empty" class="empty-hint pad" hidden>この期間の予定はありません</p>
       <p class="help-text pad" id="gt-help">太いバー＝大事 / 細いバー＝小さな用事（●＝期限日）。タップで編集。</p>
       <div class="fab-row"><button type="button" class="fab" id="gt-add" title="予定を追加">＋</button></div>
+      <div class="nb-undo" id="gt-undo-toast" hidden><span></span><button type="button">元に戻す</button></div>
     </section>
 
     <section id="view-notebook" class="view">
@@ -368,11 +371,11 @@
         <label>開始<input type="date" id="plan-start" required></label>
         <label>終了（任意）<input type="date" id="plan-end"></label>
       </div>
-      <div class="plan-row">
-        <label>開始時刻（任意）<span class="time-field"><input type="time" id="plan-start-time" step="60"><button type="button" class="time-clear" data-for="plan-start-time" aria-label="開始時刻を消す" hidden>×</button></span></label>
-        <label>終了時刻（任意）<span class="time-field"><input type="time" id="plan-end-time" step="60"><button type="button" class="time-clear" data-for="plan-end-time" aria-label="終了時刻を消す" hidden>×</button></span></label>
+      <div class="plan-times">
+        <label>開始時刻（任意）<span class="time-field tsel" data-for="plan-start-time"><select id="plan-start-time-h" class="tsel-h" aria-label="開始時刻 時"><option value="">--</option><option value="00">00</option><option value="01">01</option><option value="02">02</option><option value="03">03</option><option value="04">04</option><option value="05">05</option><option value="06">06</option><option value="07">07</option><option value="08">08</option><option value="09">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option></select><span class="tsel-u">時</span><select id="plan-start-time-m" class="tsel-m" aria-label="開始時刻 分" disabled></select><span class="tsel-u">分</span><input type="hidden" id="plan-start-time"><button type="button" class="time-clear" data-for="plan-start-time" aria-label="開始時刻を消す" hidden>×</button></span></label>
+        <label>終了時刻（任意）<span class="time-field tsel" data-for="plan-end-time"><select id="plan-end-time-h" class="tsel-h" aria-label="終了時刻 時"><option value="">--</option><option value="00">00</option><option value="01">01</option><option value="02">02</option><option value="03">03</option><option value="04">04</option><option value="05">05</option><option value="06">06</option><option value="07">07</option><option value="08">08</option><option value="09">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option></select><span class="tsel-u">時</span><select id="plan-end-time-m" class="tsel-m" aria-label="終了時刻 分" disabled></select><span class="tsel-u">分</span><input type="hidden" id="plan-end-time"><button type="button" class="time-clear" data-for="plan-end-time" aria-label="終了時刻を消す" hidden>×</button></span></label>
       </div>
-      <p class="help-text plan-time-hint">時刻は入れなくても登録できます。終了日がないときは、終了時刻は同じ日の終わる時刻になります。</p>
+      <p class="help-text plan-time-hint">時刻は24時間表記です。「--」のままなら時刻なしで登録できます。終了日がないときは、終了時刻は同じ日の終わる時刻になります。</p>
       <div class="plan-colors" id="plan-colors"></div>
       <div class="dialog-actions">
         <button type="button" class="btn-danger" id="plan-delete" hidden>削除</button>
@@ -380,6 +383,14 @@
         <button type="submit" class="btn-primary">保存</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Modal: gantt reorder (並べ替え) -->
+  <dialog id="modal-gtorder">
+    <h3>並べ替え</h3>
+    <p class="help-text gto-note">↑↓で上下に動かせます（すぐ保存されます）。いま表示している予定だけが並びます。</p>
+    <div id="gto-list" class="gto-list"></div>
+    <div class="dialog-actions"><button type="button" class="btn-primary" id="gto-close">閉じる</button></div>
   </dialog>
 
   <!-- Modal: gantt custom range (期間指定) -->

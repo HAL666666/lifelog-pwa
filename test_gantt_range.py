@@ -73,17 +73,24 @@ async def main():
         await page.click('.tab[data-view="gantt"]'); await page.click('#gt-tabs button[data-t="all"]'); await page.wait_for_timeout(300)
         label = lambda: page.inner_text('#gt-label')
         geom = lambda: page.evaluate(GEOM)
-        rng = lambda r: page.click(f'#gt-ranges button[data-r="{r}"]')
+        async def rng(r):
+            if r == 'c':
+                await page.click('#gt-ranges button[data-r="c"]'); return
+            u, n = {'d': ('d', 1), 'w': ('w', 1), '1': ('m', 1), '3': ('m', 3), '6': ('m', 6)}[r]
+            await page.click(f'#gt-ranges button[data-r="{u}"]')
+            await page.click(f'#gt-scale button[data-u="{u}"][data-n="{n}"]')
+        act = lambda u: page.evaluate("document.querySelector('#gt-ranges button[data-r=\"" + u + "\"]').classList.contains('active')")
+        mtxt = lambda: page.inner_text('#gt-ranges button[data-r="m"]')
         ls = lambda k: page.evaluate(f"localStorage.getItem('{k}')")
 
         # --- buttons
         btns = await page.evaluate("[...document.querySelectorAll('#gt-ranges button')].map(b=>[b.dataset.r,b.textContent.trim()])")
-        check('range_buttons', [x[0] for x in btns] == ['d', 'w', '1', '3', '6', 'c'] and [x[1] for x in btns] == ['1日', '1週間', '1か月', '3か月', '6か月', '期間指定'], btns)
+        check('range_buttons', [x[0] for x in btns] == ['d', 'w', 'm', 'c'] and [x[1] for x in btns] == ['日', '週', '3か月', '期間指定'], btns)
         rows = await page.evaluate("""()=>{const rs=[...document.querySelectorAll('#gt-ranges button')].map(b=>b.getBoundingClientRect());
             return {tops: new Set(rs.map(r=>Math.round(r.top))).size, right: Math.max(...rs.map(r=>r.right)), scroll: document.getElementById('gt-ranges').scrollWidth, client: document.getElementById('gt-ranges').clientWidth}}""")
         check('range_buttons_one_row_fit_360', rows['tops'] == 1 and rows['right'] <= 360 and rows['scroll'] <= rows['client'] + 1, rows)
         check('today_button_present', await page.is_visible('#gt-today'))
-        check('default_range_3m', await page.evaluate("document.querySelector('#gt-ranges button[data-r=\"3\"]').classList.contains('active')"), await label())
+        check('default_range_3m', await act('m'), await label())
 
         # --- 1日
         await rng('d'); await page.wait_for_timeout(300)
@@ -122,10 +129,10 @@ async def main():
         check('day_today_button', (await label()) == today_lbl, (await label(), today_lbl))
         # persistence of range
         await page.evaluate("Gantt.setAnchor(new Date(2026,11,9))"); await rng('d'); await page.wait_for_timeout(200)
-        check('range_saved_d', (await ls('gtRange')) == 'd')
+        check('range_saved_d', (await ls('gtRange')) == 'd1')
         await page.reload(); await page.wait_for_timeout(800)
         await page.click('.tab[data-view="gantt"]'); await page.wait_for_timeout(300)
-        check('range_d_persisted_reload', await page.evaluate("document.querySelector('#gt-ranges button[data-r=\"d\"]').classList.contains('active')"))
+        check('range_d_persisted_reload', await act('d'))
 
         # --- 1週間 (week starts Sunday by default)
         await page.evaluate("Gantt.setAnchor(new Date(2026,11,9))"); await page.evaluate("Gantt.render()")
@@ -166,7 +173,7 @@ async def main():
         # invalid: end before start
         await page.fill('#gtr-start', '2026-12-12'); await page.fill('#gtr-end', '2026-12-10')
         await page.click('#form-gtrange button[type=submit]'); await page.wait_for_timeout(300)
-        check('custom_reject_end_before_start', (await ls('gtRange')) == 'w' and await page.evaluate("document.getElementById('modal-gtrange').open"), await ls('gtRange'))
+        check('custom_reject_end_before_start', (await ls('gtRange')) == 'w1' and await page.evaluate("document.getElementById('modal-gtrange').open"), await ls('gtRange'))
         await page.fill('#gtr-start', '2026-12-09'); await page.fill('#gtr-end', '2026-12-10')
         info = await page.inner_text('#gtr-info')
         check('custom_info_2days_hours', '2日間' in info and '時間ごと' in info, info)
@@ -174,7 +181,7 @@ async def main():
         g = await geom()
         check('custom_2days_applied', (await label()) == '2026/12/9–12/10' and (await ls('gtRange')) == 'c' and (await ls('gtCustomStart')) == '2026-12-09' and (await ls('gtCustomEnd')) == '2026-12-10', (await label(), await ls('gtRange'), await ls('gtCustomStart'), await ls('gtCustomEnd')))
         check('custom_2days_hour_scale', g['hours'] and any(a.startswith('12/9') for a in g['axis']) and any(a.startswith('12/10') for a in g['axis']), g['axis'])
-        check('custom_button_active', await page.evaluate("document.querySelector('#gt-ranges button[data-r=\"c\"]').classList.contains('active')"))
+        check('custom_button_active', await act('c'))
         by = {i['id']: i for i in g['items']}
         d = by['t4']  # 12/10 19-21 -> second day
         check('custom_2days_timed_second_day', near(d['left'], (24 + 19)/48, 0.02) and near(d['right'], (24 + 21)/48, 0.02), (d['left']/W, d['right']/W))
@@ -186,7 +193,7 @@ async def main():
         # persistence across reload
         await page.reload(); await page.wait_for_timeout(800)
         await page.click('.tab[data-view="gantt"]'); await page.wait_for_timeout(300)
-        check('custom_persisted_reload', (await label()) == '2026/12/9–12/10' and await page.evaluate("document.querySelector('#gt-ranges button[data-r=\"c\"]').classList.contains('active')"), await label())
+        check('custom_persisted_reload', (await label()) == '2026/12/9–12/10' and await act('c'), await label())
         # reopen dialog prefilled with saved custom
         await rng('c'); await page.wait_for_timeout(300)
         check('custom_dialog_prefilled', (await page.input_value('#gtr-start')) == '2026-12-09' and (await page.input_value('#gtr-end')) == '2026-12-10')
@@ -233,10 +240,10 @@ async def main():
         await rng('3'); await page.wait_for_timeout(250)
         check('switch_to_3m', (await label()) == '2026/12–2027/2月', await label())
         await page.click('#gt-next'); await page.wait_for_timeout(250)
-        check('3m_nav_unchanged_1month', (await label()) == '2027/1–3月', await label())
+        check('3m_nav_by_3months', (await label()) == '2027/3–5月', await label())
         await rng('1'); await page.wait_for_timeout(250)
         l1 = await label(); await page.click('#gt-next'); await page.wait_for_timeout(250); l2 = await label()
-        check('1m_label_and_nav', l1 == '2027年1月' and l2 == '2027年2月', (l1, l2))
+        check('1m_label_and_nav', l1 == '2027年3月' and l2 == '2027年4月', (l1, l2))
 
         # --- old data: no time fields added
         rows_ = await page.evaluate("async()=>{const r=await DB.getAll('plans');return r.filter(p=>p.id[0]==='o')}")
@@ -244,10 +251,10 @@ async def main():
         # old stored gtRange '6'
         await page.evaluate("localStorage.setItem('gtRange','6')"); await page.reload(); await page.wait_for_timeout(800)
         await page.click('.tab[data-view="gantt"]'); await page.wait_for_timeout(300)
-        check('old_gtRange_6_still_6m', await page.evaluate("document.querySelector('#gt-ranges button[data-r=\"6\"]').classList.contains('active')"), await label())
+        check('old_gtRange_6_still_6m', await act('m') and (await mtxt()) == '6か月', await label())
         await page.evaluate("localStorage.setItem('gtRange','zzz')"); await page.reload(); await page.wait_for_timeout(800)
         await page.click('.tab[data-view="gantt"]'); await page.wait_for_timeout(300)
-        check('invalid_gtRange_falls_back_3m', await page.evaluate("document.querySelector('#gt-ranges button[data-r=\"3\"]').classList.contains('active')"))
+        check('invalid_gtRange_falls_back_3m', await act('m') and (await mtxt()) == '3か月')
 
         # --- 🗓月間 hides ranges
         await page.click('#gt-tabs button[data-t="month"]'); await page.wait_for_timeout(300)
